@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Union
 
 from hurodes.utils.config import BaseConfig
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from humanoid_retargeting import CONFIGS_PATH
 
@@ -12,10 +12,22 @@ class TrackerConfig(BaseConfig):
     robot: List[str]
     position_cost: Union[float, List[float]]
     orientation_cost: Union[float, List[float]]
+    # Per-pair offsets applied to the human target before IK.  The rotation
+    # quaternion convention is MuJoCo/GMR's scalar-first [w, x, y, z].
+    position_offset: List[List[float]] = Field(default_factory=list)
+    rotation_offset: List[List[float]] = Field(default_factory=list)
 
     @model_validator(mode='after')
     def validate_lists_length(self):
         assert len(self.human) == len(self.robot), "human and robot lists must have the same length"
+        assert len(self.position_offset) in (0, len(self.human)), \
+            "position_offset must be empty or have one entry per tracker pair"
+        assert len(self.rotation_offset) in (0, len(self.human)), \
+            "rotation_offset must be empty or have one entry per tracker pair"
+        assert all(len(offset) == 3 for offset in self.position_offset), \
+            "each position_offset must contain [x, y, z]"
+        assert all(len(offset) == 4 for offset in self.rotation_offset), \
+            "each rotation_offset must contain [w, x, y, z]"
         return self
 
 
@@ -29,8 +41,22 @@ class RetargetConfig(BaseConfig):
     extra_body_ratio: Union[float, List[float]] = [1.0, 1.0, 1.0] 
     relative_body_ratio_dict: Dict[str, Union[float, List[float]]] = {}
 
+    # Optional GMR-style position scaling. Positions are scaled about
+    # human_root_name before per-tracker pose offsets are applied.
+    human_root_name: Optional[str] = None
+    human_scale_table: Dict[str, Union[float, List[float]]] = Field(default_factory=dict)
+
     damping_cost: float = 5.0
     tracker_dict: Dict[str, TrackerConfig] = {}
+
+    @model_validator(mode='after')
+    def validate_target_scaling(self):
+        if self.human_scale_table:
+            assert self.human_root_name is not None, \
+                "human_root_name is required when human_scale_table is used"
+            assert self.human_root_name in self.human_scale_table, \
+                "human_scale_table must contain human_root_name"
+        return self
 
     @classmethod
     def from_dict(cls, data: Dict) -> 'RetargetConfig':
@@ -93,6 +119,8 @@ class RetargetConfig(BaseConfig):
             body_rotate_dict={},
             extra_body_ratio=[1.0, 1.0, 1.0],
             relative_body_ratio_dict={},
+            human_root_name=None,
+            human_scale_table={},
             damping_cost=5.0,
             tracker_dict={}
         )

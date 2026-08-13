@@ -129,6 +129,8 @@ base_rotation: [0, 0, 0]   # 基座旋转的欧拉角
 body_rotate_dict: {}       # 每个身体部位的旋转调整
 extra_body_ratio: [1, 1, 1] # 额外的缩放因子（X, Y, Z）
 relative_body_ratio_dict: {} # 每个身体部位的缩放调整
+human_root_name: null        # 可选：GMR 式目标点缩放的人体根节点
+human_scale_table: {}        # 可选：以根节点为中心的目标点缩放表
 damping_cost: 5.0          # IK 求解器阻尼
 
 tracker_dict:              # 跟踪器定义
@@ -137,12 +139,31 @@ tracker_dict:              # 跟踪器定义
     robot: [left_hand, right_hand]
     position_cost: 100.0
     orientation_cost: 10.0
+    # 可选，每个映射对一项；提供后将直接跟踪 robot body
+    position_offset: [[0, 0, 0], [0, 0, 0]]
+    # 四元数顺序为 [w, x, y, z]
+    rotation_offset: [[1, 0, 0, 0], [1, 0, 0, 0]]
   feet:
     human: [left_foot, right_foot]
     robot: [left_foot, right_foot]
     position_cost: 100.0
     orientation_cost: 10.0
 ```
+
+显式目标变换与 GMR 一致：
+
+```text
+p_scaled = scale_root * p_root
+         + scale_body * (p_human - p_root)
+R_target = R_human * R_offset
+p_target = p_scaled + R_target * p_offset
+```
+
+- `human_scale_table` 非空时会替代项目原有的自动腿长缩放，不能与自动比例重复相乘；表内数值可以是标量或 `[x, y, z]`。
+- `position_offset` 是目标关节局部坐标中的米制偏移。
+- `rotation_offset` 是右乘到人体世界旋转上的局部四元数，顺序为 `[w, x, y, z]`。
+- 如果某组没有提供 `position_offset`、`rotation_offset`，且没有对应的 `human_scale_table` 项，则继续使用旧版自动校准 Tracker site，已有机器人配置无需修改。
+- 可以只给部分映射组配置显式偏移，其余映射组仍使用旧模式。
 
 ### HumanConfig
 人体模型配置（作为 `.yaml` 文件存储在运动文件旁边）：

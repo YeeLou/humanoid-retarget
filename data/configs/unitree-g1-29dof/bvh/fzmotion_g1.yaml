@@ -1,0 +1,142 @@
+base_rotation:
+- 90.0
+- 0.0
+- 90.0
+base_x_shift: 0.0
+base_y_shift: 0.0
+body_rotate_dict: {}
+damping_cost: 5.0
+extra_body_ratio:
+- 1.0
+- 1.0
+- 1.0
+human_root_name: Hips
+human_scale_table:
+  Hips: 0.875
+  Chest: 0.875
+  LeftHip: 0.875
+  RightHip: 0.875
+  LeftKnee: 0.875
+  RightKnee: 0.875
+  LeftFoot: 0.875
+  RightFoot: 0.875
+  LeftShoulder: 0.7291666667
+  RightShoulder: 0.7291666667
+  LeftElbow: 0.7291666667
+  RightElbow: 0.7291666667
+  LeftWrist: 0.7291666667
+  RightWrist: 0.7291666667
+relative_body_ratio_dict: {}
+tracker_dict:
+  elbows:
+    human:
+    - LeftElbow
+    - RightElbow
+    orientation_cost: 10.0
+    position_offset:
+    - [0.0, 0.0, 0.0]
+    - [0.0, 0.0, 0.0]
+    position_cost: 0.0
+    rotation_offset:
+    - [1.0, 0.0, 0.0, 0.0]
+    - [0.0, 0.0, 0.0, 1.0]
+    robot:
+    - left_elbow_link
+    - right_elbow_link
+  feet:
+    human:
+    - LeftFoot
+    - RightFoot
+    orientation_cost: 10.0
+    position_offset:
+    - [0.0, 0.0, 0.0]
+    - [0.0, 0.0, 0.0]
+    position_cost: 50.0
+    rotation_offset:
+    - [-0.5, 0.5, 0.5, 0.5]
+    - [-0.5, 0.5, 0.5, 0.5]
+    robot:
+    - left_ankle_roll_link
+    - right_ankle_roll_link
+  hands:
+    human:
+    - LeftWrist
+    - RightWrist
+    orientation_cost: 10.0
+    position_offset:
+    - [0.0, 0.0, 0.0]
+    - [0.0, 0.0, 0.0]
+    position_cost: 0.0
+    rotation_offset:
+    - [1.0, 0.0, 0.0, 0.0]
+    - [0.0, 0.0, 0.0, 1.0]
+    robot:
+    - left_wrist_yaw_link
+    - right_wrist_yaw_link
+  hips:
+    human:
+    - LeftHip
+    - RightHip
+    orientation_cost: 10.0
+    position_offset:
+    - [0.0, 0.0, 0.0]
+    - [0.0, 0.0, 0.0]
+    position_cost: 0.0
+    rotation_offset:
+    - [-0.5, 0.5, 0.5, 0.5]
+    - [-0.5, 0.5, 0.5, 0.5]
+    robot:
+    - left_hip_yaw_link
+    - right_hip_yaw_link
+  knees:
+    human:
+    - LeftKnee
+    - RightKnee
+    orientation_cost: 10.0
+    position_offset:
+    - [0.0, 0.0, 0.0]
+    - [0.0, 0.0, 0.0]
+    position_cost: 0.0
+    rotation_offset:
+    - [-0.5, 0.5, 0.5, 0.5]
+    - [-0.5, 0.5, 0.5, 0.5]
+    robot:
+    - left_knee_link
+    - right_knee_link
+  pelvis:
+    human:
+    - Hips
+    orientation_cost: 10.0
+    position_offset:
+    - [0.0, 0.0, 0.0]
+    position_cost: 0.0
+    rotation_offset:
+    - [-0.5, 0.5, 0.5, 0.5]
+    robot:
+    - pelvis
+  shoulders:
+    human:
+    - LeftShoulder
+    - RightShoulder
+    orientation_cost: 100.0
+    position_offset:
+    - [0.0, 0.0, 0.0]
+    - [0.0, 0.0, 0.0]
+    position_cost: 0.0
+    rotation_offset:
+    - [0.7071, 0.0, -0.7071, 0.0]
+    - [0.0, 0.7071, 0.0, 0.7071]
+    robot:
+    - left_shoulder_yaw_link
+    - right_shoulder_yaw_link
+  torso:
+    human:
+    - Chest
+    orientation_cost: 100.0
+    position_offset:
+    - [0.0, 0.0, 0.0]
+    position_cost: 0.0
+    rotation_offset:
+    - [-0.5, 0.5, 0.5, 0.5]
+    robot:
+    - torso_link

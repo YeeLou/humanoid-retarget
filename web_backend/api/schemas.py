@@ -1,6 +1,6 @@
 """Pydantic schemas for API request/response models."""
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class RobotInfo(BaseModel):
@@ -21,6 +21,8 @@ class TrackerConfigSchema(BaseModel):
     robot: List[str]
     position_cost: float
     orientation_cost: float
+    position_offset: List[List[float]] = Field(default_factory=list)
+    rotation_offset: List[List[float]] = Field(default_factory=list)
 
 
 class RetargetConfigSchema(BaseModel):
@@ -31,6 +33,8 @@ class RetargetConfigSchema(BaseModel):
     body_rotate_dict: Dict[str, List[float]] = {}
     extra_body_ratio: List[float] = [1.0, 1.0, 1.0]
     relative_body_ratio_dict: Dict[str, List[float]] = {}
+    human_root_name: Optional[str] = None
+    human_scale_table: Dict[str, Any] = Field(default_factory=dict)
     damping_cost: float = 5.0
     tracker_dict: Dict[str, TrackerConfigSchema] = {}
 

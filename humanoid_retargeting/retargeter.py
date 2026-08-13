@@ -48,19 +48,36 @@ class Retargeter:
             config_name=config_name,
             view=False
         )
-        self.tracker_offset = self.aligner.get_tracker_offset()
-        self.global_body_ratio = self.aligner.get_global_body_ratio()
         self.retarget_config = self.aligner.retarget_config
+        self.global_body_ratio = self.aligner.get_global_body_ratio()
+
+        legacy_tracker_offset = self.aligner.get_tracker_offset()
+        self.tracker_offset = {}
+        for group_name, group_value in self.retarget_config.tracker_dict.items():
+            if self.group_uses_explicit_targets(group_value):
+                self.tracker_offset[group_name] = [
+                    np.array([0., 0., 0., 1., 0., 0., 0.])
+                    for _ in group_value.human
+                ]
+            else:
+                self.tracker_offset[group_name] = legacy_tracker_offset[group_name]
+
+        # GMR target-space scaling replaces the legacy automatic leg-length
+        # scaling. Applying both would scale the human target twice.
+        if self.retarget_config.human_scale_table:
+            human_model_ratio = np.ones(3)
+        else:
+            human_model_ratio = self.global_body_ratio * np.array(self.retarget_config.extra_body_ratio)
 
         self.player: HumanoidMotionPlayerBase = PLAYERS_CLASS[generator_type].from_source_file_path(
             source_file_path=source_file_path,
-            global_body_ratio=self.global_body_ratio * np.array(self.retarget_config.extra_body_ratio),
+            global_body_ratio=human_model_ratio,
             relative_body_ratio_dict=self.retarget_config.relative_body_ratio_dict,
         )
 
         self.human_generator = generator_class[self.generator_type].from_source_file_path(
             source_file_path=source_file_path,
-            global_body_ratio=self.global_body_ratio * np.array(self.retarget_config.extra_body_ratio),
+            global_body_ratio=human_model_ratio,
             relative_body_ratio_dict=self.retarget_config.relative_body_ratio_dict,
         )
         self.robot_generator = TrackerMJCFGenerator.from_robot_name(
@@ -115,6 +132,40 @@ class Retargeter:
     def human_trackers(self):
         return [s for group_value in self.retarget_config.tracker_dict.values() for s in group_value.human]
 
+    def group_uses_explicit_targets(self, group_value):
+        return (
+            bool(group_value.position_offset)
+            or bool(group_value.rotation_offset)
+            or any(name in self.retarget_config.human_scale_table for name in group_value.human)
+        )
+
+    def iter_target_specs(self):
+        """Yield target metadata while preserving legacy tracker behavior.
+
+        A pair uses explicit GMR-style target transforms only when it has a
+        configured pose offset or a scale-table entry. Otherwise it keeps the
+        original calibrated tracker-site path used by existing robot configs.
+        """
+        for group_value in self.retarget_config.tracker_dict.values():
+            pair_num = len(group_value.human)
+            position_offsets = group_value.position_offset or [[0.0, 0.0, 0.0]] * pair_num
+            rotation_offsets = group_value.rotation_offset or [[1.0, 0.0, 0.0, 0.0]] * pair_num
+
+            for human_name, robot_name, position_offset, rotation_offset in zip(
+                    group_value.human,
+                    group_value.robot,
+                    position_offsets,
+                    rotation_offsets):
+                use_explicit_target = self.group_uses_explicit_targets(group_value)
+                yield (
+                    group_value,
+                    human_name,
+                    robot_name,
+                    position_offset,
+                    rotation_offset,
+                    use_explicit_target,
+                )
+
     @property
     def frame_num(self):
         return self.player.frame_num
@@ -145,15 +196,90 @@ class Retargeter:
     def build_mink_tasks(self):
         self.posture_task = mink.PostureTask(self.robot_model, cost=1.0)
         self.frame_tasks = []
-        for group_name, group_value in self.retarget_config.tracker_dict.items():
-            for human_body_name, robot_body_name in zip(group_value.human, group_value.robot):
-                task = mink.FrameTask(
-                    frame_name=f"{robot_body_name}_{human_body_name}_tracker",
-                    frame_type="site",
-                    position_cost=group_value.position_cost,
-                    orientation_cost=group_value.orientation_cost,
-                    lm_damping=1.)
-                self.frame_tasks.append(task)
+        for group_value, human_body_name, robot_body_name, _, _, use_explicit_target in self.iter_target_specs():
+            task = mink.FrameTask(
+                frame_name=(
+                    robot_body_name
+                    if use_explicit_target
+                    else f"{robot_body_name}_{human_body_name}_tracker"
+                ),
+                frame_type="body" if use_explicit_target else "site",
+                position_cost=group_value.position_cost,
+                orientation_cost=group_value.orientation_cost,
+                lm_damping=1.)
+            self.frame_tasks.append(task)
+
+    @staticmethod
+    def _scale_vector(scale):
+        scale = np.asarray(scale, dtype=float)
+        if scale.ndim == 0:
+            return np.full(3, float(scale))
+        if scale.shape != (3,):
+            raise ValueError("human scale must be a scalar or [x, y, z]")
+        return scale
+
+    def scale_human_target_position(self, human_body_name, human_position):
+        """Apply GMR-style root-relative scaling to one human body position."""
+        scale_table = self.retarget_config.human_scale_table
+        if human_body_name not in scale_table:
+            return np.asarray(human_position)
+
+        root_name = self.retarget_config.human_root_name
+        if root_name is None:
+            raise ValueError("human_root_name is required when human_scale_table is used")
+
+        root_position = self.player.data.body(root_name).xpos
+        root_scale = self._scale_vector(scale_table.get(root_name, 1.0))
+        scaled_root_position = root_position * root_scale
+        if human_body_name == root_name:
+            return scaled_root_position
+
+        body_scale = self._scale_vector(scale_table[human_body_name])
+        return scaled_root_position + (np.asarray(human_position) - root_position) * body_scale
+
+    @staticmethod
+    def transform_human_target(human_position, human_rotation, position_offset, rotation_offset):
+        """Apply GMR-compatible local offsets to a human body world pose.
+
+        GMR defines its configured rotation as a right-multiplied local-frame
+        offset and rotates the configured position offset by the resulting
+        target orientation:
+
+            R_target = R_human * R_offset
+            p_target = p_human + R_target * p_offset
+
+        ``rotation_offset`` uses scalar-first [w, x, y, z].
+        """
+        rotation_offset = np.asarray(rotation_offset, dtype=float)
+        norm = np.linalg.norm(rotation_offset)
+        if norm == 0.0:
+            raise ValueError("rotation_offset quaternion must be non-zero")
+
+        offset_rotation = Rotation.from_quat(
+            (rotation_offset / norm)[[1, 2, 3, 0]]
+        )
+        target_rotation = Rotation.from_matrix(human_rotation) * offset_rotation
+        target_position = np.asarray(human_position) + target_rotation.apply(position_offset)
+        return target_position, target_rotation.as_matrix()
+
+    def set_frame_task_targets(self):
+        for task, target_spec in zip(self.frame_tasks, self.iter_target_specs()):
+            _, human_body_name, _, position_offset, rotation_offset, use_explicit_target = target_spec
+            human_body = self.player.data.body(human_body_name)
+            if use_explicit_target:
+                target_position, target_rotation = self.transform_human_target(
+                    human_position=self.scale_human_target_position(human_body_name, human_body.xpos),
+                    human_rotation=human_body.xmat.reshape([3, 3]),
+                    position_offset=position_offset,
+                    rotation_offset=rotation_offset,
+                )
+            else:
+                target_position = human_body.xpos
+                target_rotation = human_body.xmat.reshape([3, 3])
+            task.set_target(mink.SE3.from_rotation_and_translation(
+                mink.SO3.from_matrix(target_rotation),
+                target_position,
+            ))
 
 
     def run_ik(self, progress_bar=True):
@@ -166,11 +292,7 @@ class Retargeter:
             self.player.sync_data(frame_idx)
 
             self.posture_task.set_target_from_configuration(self.mink_config)
-            for j in range(len(self.frame_tasks)):
-                self.frame_tasks[j].set_target(mink.SE3.from_rotation_and_translation(
-                    mink.SO3.from_matrix(self.player.data.body(self.human_trackers[j]).xmat.reshape([3, 3])),
-                    self.player.data.body(self.human_trackers[j]).xpos
-                ))
+            self.set_frame_task_targets()
 
             for _ in range(self.init_frame_loop_num if frame_idx == 0 else 1):
                 vel = mink.solve_ik(
@@ -207,11 +329,7 @@ class Retargeter:
             self.player.sync_data(frame_idx)
 
             self.posture_task.set_target_from_configuration(self.mink_config)
-            for j in range(len(self.frame_tasks)):
-                self.frame_tasks[j].set_target(mink.SE3.from_rotation_and_translation(
-                    mink.SO3.from_matrix(self.player.data.body(self.human_trackers[j]).xmat.reshape([3, 3])),
-                    self.player.data.body(self.human_trackers[j]).xpos
-                ))
+            self.set_frame_task_targets()
 
             for _ in range(self.init_frame_loop_num if frame_idx == 0 else 1):
                 vel = mink.solve_ik(

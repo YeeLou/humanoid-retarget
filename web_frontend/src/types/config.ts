@@ -25,6 +25,8 @@ export interface TrackerConfig {
   robot: string[];
   position_cost: number;
   orientation_cost: number;
+  position_offset: number[][];
+  rotation_offset: number[][];
 }
 
 export interface RetargetConfig {
@@ -34,6 +36,8 @@ export interface RetargetConfig {
   body_rotate_dict: Record<string, number[]>;
   extra_body_ratio: number[];
   relative_body_ratio_dict: Record<string, number[]>;
+  human_root_name?: string | null;
+  human_scale_table: Record<string, number | number[]>;
   damping_cost: number;
   tracker_dict: Record<string, TrackerConfig>;
 }
@@ -52,6 +56,8 @@ export const defaultRetargetConfig: RetargetConfig = {
   body_rotate_dict: {},
   extra_body_ratio: [1, 1, 1],
   relative_body_ratio_dict: {},
+  human_root_name: null,
+  human_scale_table: {},
   damping_cost: 5.0,
   tracker_dict: {},
 };

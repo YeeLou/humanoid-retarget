@@ -129,6 +129,8 @@ base_rotation: [0, 0, 0]   # Euler angles for base rotation
 body_rotate_dict: {}       # Per-body rotation adjustments
 extra_body_ratio: [1, 1, 1] # Additional scaling factors (X, Y, Z)
 relative_body_ratio_dict: {} # Per-body scaling adjustments
+human_root_name: null        # Optional root for GMR-style target scaling
+human_scale_table: {}        # Optional root-relative target scale table
 damping_cost: 5.0          # IK solver damping
 
 tracker_dict:              # Tracker definitions
@@ -137,12 +139,31 @@ tracker_dict:              # Tracker definitions
     robot: [left_hand, right_hand]
     position_cost: 100.0
     orientation_cost: 10.0
+    # Optional, one entry per pair; switches the pair to direct robot-body tracking
+    position_offset: [[0, 0, 0], [0, 0, 0]]
+    # Quaternion convention: [w, x, y, z]
+    rotation_offset: [[1, 0, 0, 0], [1, 0, 0, 0]]
   feet:
     human: [left_foot, right_foot]
     robot: [left_foot, right_foot]
     position_cost: 100.0
     orientation_cost: 10.0
 ```
+
+Explicit target transforms follow GMR semantics:
+
+```text
+p_scaled = scale_root * p_root
+         + scale_body * (p_human - p_root)
+R_target = R_human * R_offset
+p_target = p_scaled + R_target * p_offset
+```
+
+- A non-empty `human_scale_table` replaces the legacy automatic leg-length scaling, avoiding double scaling. Values can be scalars or `[x, y, z]`.
+- `position_offset` is a local target-frame offset in meters.
+- `rotation_offset` is right-multiplied onto the human world rotation and uses `[w, x, y, z]`.
+- A mapping group without pose offsets or a matching `human_scale_table` entry keeps the legacy calibrated tracker-site behavior, so existing robot configs remain compatible.
+- Explicit and legacy mapping groups can be mixed in the same robot config.
 
 ### HumanConfig
 Human model configuration (stored as `.yaml` alongside motion files):

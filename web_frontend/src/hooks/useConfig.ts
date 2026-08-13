@@ -22,7 +22,14 @@ export function useConfig(
     }
     updateConfig('tracker_dict', {
       ...config.tracker_dict,
-      [key]: { human: [], robot: [], position_cost: 1.0, orientation_cost: 1.0 } as TrackerConfig,
+      [key]: {
+        human: [],
+        robot: [],
+        position_cost: 1.0,
+        orientation_cost: 1.0,
+        position_offset: [],
+        rotation_offset: [],
+      } as TrackerConfig,
     });
   }, [config.tracker_dict, updateConfig]);
 

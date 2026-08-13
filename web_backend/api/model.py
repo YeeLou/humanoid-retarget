@@ -562,7 +562,9 @@ async def get_align_preview(
             human=tracker_data['human'],
             robot=tracker_data['robot'],
             position_cost=tracker_data['position_cost'],
-            orientation_cost=tracker_data['orientation_cost']
+            orientation_cost=tracker_data['orientation_cost'],
+            position_offset=tracker_data.get('position_offset', []),
+            rotation_offset=tracker_data.get('rotation_offset', []),
         )
 
     config = RetargetConfig(
@@ -572,6 +574,8 @@ async def get_align_preview(
         body_rotate_dict=retarget_config.get('body_rotate_dict', {}),
         extra_body_ratio=retarget_config.get('extra_body_ratio', [1.0, 1.0, 1.0]),
         relative_body_ratio_dict=retarget_config.get('relative_body_ratio_dict', {}),
+        human_root_name=retarget_config.get('human_root_name'),
+        human_scale_table=retarget_config.get('human_scale_table', {}),
         damping_cost=retarget_config.get('damping_cost', 5.0),
         tracker_dict=tracker_dict
     )
@@ -629,7 +633,9 @@ async def get_human_preview(
             human=tracker_data['human'],
             robot=tracker_data['robot'],
             position_cost=tracker_data['position_cost'],
-            orientation_cost=tracker_data['orientation_cost']
+            orientation_cost=tracker_data['orientation_cost'],
+            position_offset=tracker_data.get('position_offset', []),
+            rotation_offset=tracker_data.get('rotation_offset', []),
         )
     config = RetargetConfig(
         base_x_shift=retarget_config.get('base_x_shift', 0.0),
@@ -638,6 +644,8 @@ async def get_human_preview(
         body_rotate_dict=retarget_config.get('body_rotate_dict', {}),
         extra_body_ratio=retarget_config.get('extra_body_ratio', [1.0, 1.0, 1.0]),
         relative_body_ratio_dict=retarget_config.get('relative_body_ratio_dict', {}),
+        human_root_name=retarget_config.get('human_root_name'),
+        human_scale_table=retarget_config.get('human_scale_table', {}),
         damping_cost=retarget_config.get('damping_cost', 5.0),
         tracker_dict=tracker_dict,
     )

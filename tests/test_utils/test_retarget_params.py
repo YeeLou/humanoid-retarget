@@ -11,7 +11,9 @@ def build_test_obj():
                 human=["left_shoulder", "right_shoulder"],
                 robot=["left_arm", "right_arm"],
                 position_cost=1.0,
-                orientation_cost=0.5
+                orientation_cost=0.5,
+                position_offset=[[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
+                rotation_offset=[[1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0]],
             )
         }
     )

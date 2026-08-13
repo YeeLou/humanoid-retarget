@@ -28,6 +28,14 @@ const TrackersWidget: React.FC<TrackersWidgetProps> = ({ config, onChange }) => 
       ...tracker,
       human: [...tracker.human, human],
       robot: [...tracker.robot, robot],
+      // Keep legacy groups in automatic tracker-site mode. Only extend an
+      // offset list when that explicit interface is already in use.
+      position_offset: tracker.position_offset?.length
+        ? [...tracker.position_offset, [0, 0, 0]]
+        : [],
+      rotation_offset: tracker.rotation_offset?.length
+        ? [...tracker.rotation_offset, [1, 0, 0, 0]]
+        : [],
     });
     setAddPairModalTracker(null);
   };
@@ -61,6 +69,8 @@ const TrackersWidget: React.FC<TrackersWidgetProps> = ({ config, onChange }) => 
       ...tracker,
       human: newHuman,
       robot: newRobot,
+      position_offset: (tracker.position_offset || []).filter((_, i) => i !== index),
+      rotation_offset: (tracker.rotation_offset || []).filter((_, i) => i !== index),
     });
   };
 

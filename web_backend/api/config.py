@@ -83,7 +83,9 @@ async def get_config(robot_name: str, generator_type: str, config_name: str):
             human=tracker.human,
             robot=tracker.robot,
             position_cost=tracker.position_cost,
-            orientation_cost=tracker.orientation_cost
+            orientation_cost=tracker.orientation_cost,
+            position_offset=tracker.position_offset,
+            rotation_offset=tracker.rotation_offset,
         )
 
     return RetargetConfigSchema(
@@ -93,6 +95,8 @@ async def get_config(robot_name: str, generator_type: str, config_name: str):
         body_rotate_dict=config.body_rotate_dict,
         extra_body_ratio=config.extra_body_ratio if isinstance(config.extra_body_ratio, list) else [config.extra_body_ratio],
         relative_body_ratio_dict=config.relative_body_ratio_dict,
+        human_root_name=config.human_root_name,
+        human_scale_table=config.human_scale_table,
         damping_cost=config.damping_cost,
         tracker_dict=tracker_dict
     )
@@ -113,7 +117,9 @@ async def save_config(
             human=tracker.human,
             robot=tracker.robot,
             position_cost=tracker.position_cost,
-            orientation_cost=tracker.orientation_cost
+            orientation_cost=tracker.orientation_cost,
+            position_offset=tracker.position_offset,
+            rotation_offset=tracker.rotation_offset,
         )
     base_rot = [90.0, 0.0, 90.0] if generator_type == "bvh" else [0.0, 0.0, 0.0]
     retarget_config = RetargetConfig(
@@ -123,6 +129,8 @@ async def save_config(
         body_rotate_dict=config.body_rotate_dict,
         extra_body_ratio=config.extra_body_ratio,
         relative_body_ratio_dict=config.relative_body_ratio_dict,
+        human_root_name=config.human_root_name,
+        human_scale_table=config.human_scale_table,
         damping_cost=config.damping_cost,
         tracker_dict=tracker_dict
     )
